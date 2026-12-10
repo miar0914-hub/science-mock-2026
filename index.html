@@ -46,6 +46,7 @@
 
     <div class="header-right">
       <span id="answerPeekPill" class="answer-peek-pill" hidden></span>
+      <button id="openRecordBtn" class="btn btn-record study-only" type="button" title="내 점수·오답표 확인 및 PDF/이미지 저장·백업">💾 내 기록</button>
       <button id="toggleAnswerBtn" class="btn" type="button" title="정답만 잠깐 보기 (A)">정답</button>
       <button id="toggleExplanationBtn" class="btn" type="button" title="해설 열기/닫기 (E)">해설 보기</button>
       <button id="fullscreenBtn" class="btn btn-icon" type="button" title="전체화면 전환">⛶</button>
@@ -224,12 +225,83 @@
     </section>
   </main>
 
+  <!-- 학생용 내 풀이 기록 · 결과표 모달 -->
+  <div id="recordModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="recordModalHeading">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="recordModalHeading" class="modal-title">💾 내 풀이 기록 및 결과표</h2>
+          <p id="recordExamTitle" class="modal-subtitle"></p>
+        </div>
+        <button id="closeRecordModalBtn" type="button" class="btn btn-sm" aria-label="닫기">닫기 ✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="record-stats">
+          <div class="stat-box is-accent">
+            <span class="stat-label">예상 점수</span>
+            <strong id="statScore" class="stat-value">0 / 50점</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">채점 완료</span>
+            <strong id="statChecked" class="stat-value">0 / 25</strong>
+          </div>
+          <div class="stat-box is-correct">
+            <span class="stat-label">정답</span>
+            <strong id="statCorrect" class="stat-value">0개</strong>
+          </div>
+          <div class="stat-box is-wrong">
+            <span class="stat-label">오답</span>
+            <strong id="statWrong" class="stat-value">0개</strong>
+          </div>
+        </div>
+
+        <div class="record-controls">
+          <label class="student-name-field">
+            <span>학번 · 이름 (결과표 표시용)</span>
+            <input id="studentNameInput" type="text" placeholder="예: 20312 김내서" maxlength="30" />
+          </label>
+          <div class="record-action-btns">
+            <button id="printReportBtn" type="button" class="btn btn-primary">🖨️ 결과표 PDF / 인쇄</button>
+            <button id="downloadReportPngBtn" type="button" class="btn">🖼️ 이미지 저장 (.png)</button>
+            <button id="modalExportBackupBtn" type="button" class="btn">💾 풀이 백업 (.json)</button>
+            <button id="modalImportBackupBtn" type="button" class="btn">📂 백업 불러오기</button>
+          </div>
+        </div>
+
+        <div class="record-table-wrap">
+          <table class="record-table">
+            <thead>
+              <tr>
+                <th>번호</th>
+                <th>배점</th>
+                <th>내 답</th>
+                <th>정답</th>
+                <th>결과</th>
+                <th>출제의도 / 내 메모 (클릭 시 이동)</th>
+              </tr>
+            </thead>
+            <tbody id="recordTableBody"></tbody>
+          </table>
+        </div>
+
+        <p class="record-hint">
+          💡 같은 기기·브라우저에서는 모든 답안·필기·메모가 <strong>자동 저장</strong>됩니다. 다른 기기로 옮길 때만 백업 파일(.json)을 사용하세요.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- A4 인쇄/PDF 전용 컨테이너 (화면에서는 숨김) -->
+  <div id="printReportRoot" class="print-only" aria-hidden="true"></div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="js/loader.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/canvas.js"></script>
   <script src="js/review.js"></script>
+  <script src="js/report.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

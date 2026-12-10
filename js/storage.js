@@ -19,6 +19,7 @@
         splitStudy: 50,
         boardBg: 'grid',
         zoom: 100,
+        studentName: '',
       },
       exams: {},
     };

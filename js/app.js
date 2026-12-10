@@ -13,6 +13,7 @@
   const Storage = global.ExamStorage;
   const BoardClass = global.DrawingBoard;
   const Review = global.ExamReview;
+  const Report = global.ExamReport;
 
   const state = {
     mode: document.body.dataset.mode === 'teach' ? 'teach' : 'study',
@@ -384,6 +385,38 @@
     if (setPop) setPop.hidden = true;
   }
 
+  function openRecordModal() {
+    const modal = $('#recordModal');
+    if (!modal || !Report || !state.exam) return;
+    closePopovers();
+    const prefs = Storage.getPrefs();
+    Report.renderRecordModal(modal, state.exam, Storage, prefs.studentName || '', (qNum) => {
+      closeRecordModal();
+      goToQuestionNumber(qNum);
+    });
+    modal.hidden = false;
+  }
+
+  function closeRecordModal() {
+    const modal = $('#recordModal');
+    if (modal) modal.hidden = true;
+  }
+
+  function triggerBackupExport() {
+    const blob = new Blob([Storage.exportAll()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const namePart = (Storage.getPrefs().studentName || '').trim().replace(/[\\/:*?"<>|]/g, '');
+    a.download = namePart
+      ? `통합과학_기출풀이_${namePart}_${dateStr}.json`
+      : `통합과학_기출풀이_백업_${dateStr}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('모든 필기와 학습 기록을 백업 파일(.json)로 저장했습니다.');
+  }
+
   function initSplitter() {
     const splitter = $('#splitter');
     const workspace = $('#workspace');
@@ -699,17 +732,68 @@
     });
 
     $('#exportBackupBtn').addEventListener('click', () => {
-      const blob = new Blob([Storage.exportAll()], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      const dateStr = new Date().toISOString().slice(0, 10);
-      a.download = `통합과학_기출풀이_백업_${dateStr}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      triggerBackupExport();
       closePopovers();
-      showToast('모든 필기와 학습 기록을 JSON 파일로 저장했습니다.');
     });
+
+    // Student Record Modal (index.html)
+    const openRecordBtn = $('#openRecordBtn');
+    if (openRecordBtn) {
+      openRecordBtn.addEventListener('click', openRecordModal);
+    }
+    const closeRecordBtn = $('#closeRecordModalBtn');
+    if (closeRecordBtn) {
+      closeRecordBtn.addEventListener('click', closeRecordModal);
+    }
+    const recordModal = $('#recordModal');
+    if (recordModal) {
+      recordModal.addEventListener('click', (e) => {
+        if (e.target === recordModal) closeRecordModal();
+      });
+    }
+    const studentNameInput = $('#studentNameInput');
+    if (studentNameInput) {
+      studentNameInput.addEventListener('input', () => {
+        Storage.savePrefs({ studentName: studentNameInput.value });
+      });
+    }
+    const printReportBtn = $('#printReportBtn');
+    if (printReportBtn) {
+      printReportBtn.addEventListener('click', () => {
+        if (!Report || !state.exam) return;
+        const report = Report.computeExamReport(state.exam, Storage);
+        const name = (Storage.getPrefs().studentName || '').trim();
+        Report.buildPrintSheet($('#printReportRoot'), report, name);
+        global.print();
+      });
+    }
+    const downloadReportPngBtn = $('#downloadReportPngBtn');
+    if (downloadReportPngBtn) {
+      downloadReportPngBtn.addEventListener('click', () => {
+        if (!Report || !state.exam) return;
+        const report = Report.computeExamReport(state.exam, Storage);
+        const name = (Storage.getPrefs().studentName || '').trim();
+        const url = Report.generateReportPngDataUrl(report, name);
+        const a = document.createElement('a');
+        a.href = url;
+        const safeName = name.replace(/[\\/:*?"<>|]/g, '');
+        a.download = safeName
+          ? `${state.exam.id}_${safeName}_결과표.png`
+          : `${state.exam.id}_풀이결과표.png`;
+        a.click();
+        showToast('점수·오답 결과표를 이미지(.png)로 저장했습니다.');
+      });
+    }
+    const modalExportBtn = $('#modalExportBackupBtn');
+    if (modalExportBtn) {
+      modalExportBtn.addEventListener('click', triggerBackupExport);
+    }
+    const modalImportBtn = $('#modalImportBackupBtn');
+    if (modalImportBtn) {
+      modalImportBtn.addEventListener('click', () => {
+        $('#importFileInput').click();
+      });
+    }
 
     $('#importBackupBtn').addEventListener('click', () => {
       $('#importFileInput').click();
@@ -822,6 +906,7 @@
           break;
         case 'Escape':
           closePopovers();
+          closeRecordModal();
           if (state.explanationOpen) setExplanationOpen(false);
           break;
         default:
