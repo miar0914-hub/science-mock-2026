@@ -1038,9 +1038,9 @@ body[data-mode="teach"] .study-only {
 /* 토스트 알림 */
 .toast {
   position: fixed;
-  top: 64px;
+  bottom: 66px;
   left: 50%;
-  transform: translate(-50%, -14px);
+  transform: translate(-50%, 14px);
   background: #0f172a;
   color: #ffffff;
   padding: 8px 16px;
@@ -1488,4 +1488,148 @@ body[data-mode="teach"] .study-only {
     margin-top: 2px;
     font-size: 10px;
   }
+}
+
+/* --------------------------------------------------------------------------
+   문제 이미지 위 선지(①~⑤) 직접 클릭 오버레이 (학생 복습용)
+   -------------------------------------------------------------------------- */
+.choice-hotspot-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+body[data-mode="teach"] .choice-hotspot-layer {
+  display: none !important;
+}
+
+.question-card.is-drawing-question .choice-hotspot-layer .choice-hotspot {
+  pointer-events: none;
+}
+
+.choice-hotspot {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.14s, border-color 0.14s;
+}
+
+.choice-hotspot:hover {
+  background: rgba(13, 148, 136, 0.1);
+  border-color: rgba(13, 148, 136, 0.35);
+}
+
+.choice-hotspot.is-selected {
+  background: rgba(13, 148, 136, 0.12);
+  border-color: rgba(13, 148, 136, 0.45);
+}
+
+.choice-hotspot.is-correct {
+  background: rgba(22, 163, 74, 0.13);
+  border-color: rgba(22, 163, 74, 0.55);
+}
+
+.choice-hotspot.is-wrong {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.55);
+}
+
+.choice-mark {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid transparent;
+  pointer-events: none;
+  transition: transform 0.12s, border-color 0.12s, background 0.12s;
+}
+
+.choice-hotspot:hover .choice-mark {
+  border-color: rgba(13, 148, 136, 0.45);
+}
+
+.choice-hotspot.is-selected .choice-mark {
+  border-color: #0d9488;
+  background: rgba(13, 148, 136, 0.18);
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
+}
+
+.choice-hotspot.is-selected .choice-mark::after {
+  content: "✓";
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.choice-hotspot.is-correct .choice-mark {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.2);
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+}
+
+.choice-hotspot.is-correct .choice-mark::after {
+  content: "O";
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.choice-hotspot.is-wrong .choice-mark {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.18);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+}
+
+.choice-hotspot.is-wrong .choice-mark::after {
+  content: "✕";
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 문제 위 선지 클릭이 활성화된 경우 하단 중복 ①~⑤ 버튼은 숨기고 채점 바만 깔끔히 표시 */
+.omr-bar.has-inline-choices .omr-choices {
+  display: none;
+}
+
+.omr-bar.has-inline-choices .omr-right {
+  width: 100%;
+  justify-content: space-between;
 }

@@ -26,28 +26,137 @@ SYMBOL_TO_NUM = {"①": 1, "②": 2, "③": 3, "④": 4, "⑤": 5}
 NUM_TO_SYMBOL = {v: k for k, v in SYMBOL_TO_NUM.items()}
 
 
+def trim_image_with_meta(
+    img: Image.Image,
+    pad: int = 16,
+    bg_threshold: int = 248,
+    strip_border_px: int = 0,
+) -> tuple[Image.Image, dict[str, int]] | tuple[None, None]:
+    """Trim pure-white outer whitespace, add uniform white padding, and return coordinate mapping meta."""
+    rgb = img.convert("RGB")
+    if strip_border_px > 0 and rgb.width > strip_border_px * 2 and rgb.height > strip_border_px * 2:
+        rgb = rgb.crop((strip_border_px, strip_border_px, rgb.width - strip_border_px, rgb.height - strip_border_px))
+    else:
+        strip_border_px = 0
+
+    gray = rgb.convert("L")
+    mask = gray.point(lambda p: 255 if p < bg_threshold else 0)
+    bbox = mask.getbbox()
+    if not bbox:
+        return None, None
+
+    cropped = rgb.crop(bbox)
+    expanded = ImageOps.expand(cropped, border=pad, fill=(255, 255, 255))
+    meta = {
+        "strip": strip_border_px,
+        "bx0": bbox[0],
+        "by0": bbox[1],
+        "pad": pad,
+        "w": expanded.width,
+        "h": expanded.height,
+    }
+    return expanded, meta
+
+
 def trim_image(
     img: Image.Image,
     pad: int = 16,
     bg_threshold: int = 248,
     strip_border_px: int = 0,
 ) -> Image.Image | None:
-    """Trim pure-white outer whitespace and add uniform white padding.
-    Returns None if image is completely blank.
-    """
-    rgb = img.convert("RGB")
-    if strip_border_px > 0 and rgb.width > strip_border_px * 2 and rgb.height > strip_border_px * 2:
-        rgb = rgb.crop((strip_border_px, strip_border_px, rgb.width - strip_border_px, rgb.height - strip_border_px))
+    trimmed, _ = trim_image_with_meta(img, pad=pad, bg_threshold=bg_threshold, strip_border_px=strip_border_px)
+    return trimmed
 
-    gray = rgb.convert("L")
-    # Pixels darker than bg_threshold count as ink
-    mask = gray.point(lambda p: 255 if p < bg_threshold else 0)
-    bbox = mask.getbbox()
-    if not bbox:
-        return None
 
-    cropped = rgb.crop(bbox)
-    return ImageOps.expand(cropped, border=pad, fill=(255, 255, 255))
+def extract_choice_hotspots(
+    page: pymupdf.Page,
+    clip: pymupdf.Rect,
+    scale: float,
+    trim_meta: dict[str, int],
+) -> list[dict[str, Any]]:
+    """Locate ①~⑤ choice symbols inside a question clip and return normalized (0~1) clickable boxes."""
+    syms = [("①", 1), ("②", 2), ("③", 3), ("④", 4), ("⑤", 5)]
+    found: list[dict[str, Any]] = []
+
+    for sym, num in syms:
+        rects = page.search_for(sym, clip=clip)
+        if not rects:
+            return []
+        # Take the bottom-most occurrence (actual choice list sits near bottom of question)
+        r = max(rects, key=lambda item: (round(item.y0, 1), item.x0))
+        found.append({"choice": num, "rect": r})
+
+    # Group into visual rows by vertical proximity (tolerance 14pt)
+    rows: list[list[dict[str, Any]]] = []
+    for item in sorted(found, key=lambda it: (it["rect"].y0, it["rect"].x0)):
+        placed = False
+        for row in rows:
+            if abs(item["rect"].y0 - row[0]["rect"].y0) <= 14.0:
+                row.append(item)
+                placed = True
+                break
+        if not placed:
+            rows.append([item])
+
+    for row in rows:
+        row.sort(key=lambda it: it["rect"].x0)
+
+    def to_norm_x(pdf_x: float) -> float:
+        px = (pdf_x - clip.x0) * scale - trim_meta["strip"] - trim_meta["bx0"] + trim_meta["pad"]
+        return max(0.0, min(1.0, px / trim_meta["w"]))
+
+    def to_norm_y(pdf_y: float) -> float:
+        py = (pdf_y - clip.y0) * scale - trim_meta["strip"] - trim_meta["by0"] + trim_meta["pad"]
+        return max(0.0, min(1.0, py / trim_meta["h"]))
+
+    hotspots: list[dict[str, Any]] = []
+    content_right_pdf = clip.x0 + (trim_meta["strip"] + trim_meta["bx0"] + (trim_meta["w"] - 2 * trim_meta["pad"])) / scale
+    content_bottom_pdf = clip.y0 + (trim_meta["strip"] + trim_meta["by0"] + (trim_meta["h"] - 2 * trim_meta["pad"])) / scale
+
+    for r_idx, row in enumerate(rows):
+        row_top = min(it["rect"].y0 for it in row) - 5.0
+        if r_idx + 1 < len(rows):
+            next_row_top = min(it["rect"].y0 for it in rows[r_idx + 1]) - 3.0
+            row_bot = min(next_row_top, max(it["rect"].y1 for it in row) + 18.0)
+            # For graphic choices (e.g., tall diagrams below ①..③), expand down toward next row
+            if next_row_top - row_top > 32.0:
+                row_bot = next_row_top
+        else:
+            max_y1 = max(it["rect"].y1 for it in row)
+            # If choices are diagrams extending below the symbol line, include them up to reasonable cap
+            if 10.0 < (content_bottom_pdf - max_y1) < 115.0:
+                row_bot = content_bottom_pdf + 2.0
+            else:
+                row_bot = max_y1 + 6.0
+
+        for i, item in enumerate(row):
+            rect = item["rect"]
+            x0 = rect.x0 - 4.0
+            if i + 1 < len(row):
+                x1 = row[i + 1]["rect"].x0 - 3.0
+            else:
+                x1 = max(rect.x1 + 28.0, min(clip.x1, content_right_pdf + 4.0))
+
+            nx0 = round(to_norm_x(x0), 4)
+            ny0 = round(to_norm_y(row_top), 4)
+            nx1 = round(to_norm_x(x1), 4)
+            ny1 = round(to_norm_y(row_bot), 4)
+            # Exact center of the circled symbol ①~⑤ for placing check ring cleanly
+            cx = round(to_norm_x((rect.x0 + rect.x1) * 0.5), 4)
+            cy = round(to_norm_y((rect.y0 + rect.y1) * 0.5), 4)
+
+            hotspots.append({
+                "choice": item["choice"],
+                "x": nx0,
+                "y": ny0,
+                "w": round(max(0.04, nx1 - nx0), 4),
+                "h": round(max(0.025, ny1 - ny0), 4),
+                "cx": cx,
+                "cy": cy,
+            })
+
+    hotspots.sort(key=lambda h: h["choice"])
+    return hotspots
 
 
 def render_clip(page: pymupdf.Page, rect: pymupdf.Rect, scale: float = 2.5) -> Image.Image:
@@ -125,9 +234,11 @@ def crop_problem_pdf(
                     points = int(points)
 
                 raw_img = render_clip(page, clip, scale=scale)
-                trimmed = trim_image(raw_img, pad=18, bg_threshold=246, strip_border_px=2)
-                if trimmed is None:
+                trimmed, trim_meta = trim_image_with_meta(raw_img, pad=18, bg_threshold=246, strip_border_px=2)
+                if trimmed is None or trim_meta is None:
                     raise RuntimeError(f"Empty crop for question {q_num} on page {page_idx + 1}")
+
+                hotspots = extract_choice_hotspots(page, clip, scale, trim_meta)
 
                 fname = f"q{q_num:02d}.webp"
                 out_path = images_dir / fname
@@ -139,6 +250,7 @@ def crop_problem_pdf(
                     "image": f"{rel_img_prefix}/{fname}",
                     "width": trimmed.width,
                     "height": trimmed.height,
+                    "choiceHotspots": hotspots,
                 }
 
     doc.close()
@@ -458,6 +570,7 @@ def main() -> int:
             "image": qd["image"],
             "width": qd["width"],
             "height": qd["height"],
+            "choiceHotspots": qd.get("choiceHotspots", []),
             "answer": sd["answer"],
             "answerSymbol": sd["answerSymbol"],
             "intent": sd["intent"],

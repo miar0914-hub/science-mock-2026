@@ -8,8 +8,57 @@
 
   const SYMBOLS = ['', '①', '②', '③', '④', '⑤'];
 
-  function renderOmrBar(container, question, qState, callbacks) {
+  function renderChoiceHotspots(layerEl, question, qState, onSelectChoice) {
+    if (!layerEl) return;
+    layerEl.innerHTML = '';
+    const hotspots = (question && Array.isArray(question.choiceHotspots)) ? question.choiceHotspots : [];
+    if (hotspots.length === 0) return;
+
+    hotspots.forEach((hp) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice-hotspot';
+      btn.dataset.choice = String(hp.choice);
+      btn.setAttribute('aria-label', `${hp.choice}번 선지 선택`);
+      btn.style.left = `${(hp.x * 100).toFixed(2)}%`;
+      btn.style.top = `${(hp.y * 100).toFixed(2)}%`;
+      btn.style.width = `${(hp.w * 100).toFixed(2)}%`;
+      btn.style.height = `${(hp.h * 100).toFixed(2)}%`;
+
+      const isSelected = qState.selected === hp.choice;
+      const isCorrectAns = hp.choice === question.answer;
+
+      if (isSelected) btn.classList.add('is-selected');
+      if (qState.checked) {
+        if (isCorrectAns) btn.classList.add('is-correct');
+        else if (isSelected && !isCorrectAns) btn.classList.add('is-wrong');
+      }
+
+      // Precision ring centered directly on the circled digit ①~⑤
+      const mark = document.createElement('span');
+      mark.className = 'choice-mark';
+      const relCx = hp.w > 0 ? ((hp.cx - hp.x) / hp.w) * 100 : 12;
+      const relCy = hp.h > 0 ? ((hp.cy - hp.y) / hp.h) * 100 : 50;
+      mark.style.left = `${Math.max(4, Math.min(96, relCx)).toFixed(2)}%`;
+      mark.style.top = `${Math.max(8, Math.min(92, relCy)).toFixed(2)}%`;
+      btn.appendChild(mark);
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof onSelectChoice === 'function') {
+          onSelectChoice(hp.choice);
+        }
+      });
+
+      layerEl.appendChild(btn);
+    });
+  }
+
+  function renderOmrBar(container, question, qState) {
     if (!container) return;
+    const hasInline = Boolean(question && Array.isArray(question.choiceHotspots) && question.choiceHotspots.length === 5);
+    container.classList.toggle('has-inline-choices', hasInline);
+
     const buttons = container.querySelectorAll('.omr-choice-btn');
     buttons.forEach((btn) => {
       const val = Number(btn.dataset.choice);
@@ -35,9 +84,13 @@
     if (feedbackEl) {
       feedbackEl.className = 'omr-feedback';
       if (!qState.checked) {
-        feedbackEl.textContent = qState.selected
-          ? `${SYMBOLS[qState.selected]} 선택됨 · 채점 버튼을 누르세요`
-          : '선지를 선택해 직접 풀어보세요';
+        if (qState.selected) {
+          feedbackEl.textContent = `${SYMBOLS[qState.selected]} 선택됨 · 다른 선지를 누르면 바로 바뀝니다`;
+        } else {
+          feedbackEl.textContent = hasInline
+            ? '문제의 ①~⑤ 보기를 직접 클릭해 답을 선택하세요'
+            : '선지를 선택해 직접 풀어보세요';
+        }
       } else if (qState.isCorrect) {
         feedbackEl.classList.add('is-correct');
         feedbackEl.textContent = `✓ 정답입니다! (${question.answerSymbol})`;
@@ -146,6 +199,7 @@
 
   global.ExamReview = {
     SYMBOLS,
+    renderChoiceHotspots,
     renderOmrBar,
     renderExplanation,
     renderQuestionGrid,

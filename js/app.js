@@ -334,8 +334,9 @@
     const viewport = $('#questionViewport');
     if (viewport) viewport.scrollTop = 0;
 
-    // Study OMR bar
+    // Study inline choice hotspots + OMR bar
     if (state.mode === 'study') {
+      Review.renderChoiceHotspots($('#choiceHotspotLayer'), q, qState, handleSelectChoice);
       Review.renderOmrBar($('#omrBar'), q, qState);
     }
 
@@ -345,6 +346,22 @@
     renderSummaryBadge();
     renderGridPopover();
     updateUrlParams();
+  }
+
+  function handleSelectChoice(choiceNum) {
+    const q = currentQuestion();
+    if (!q || !state.exam || state.mode !== 'study') return;
+    const st = Storage.getQuestionState(state.exam.id, q.number);
+    // Selecting another choice automatically replaces the previous choice (and clears old grading if any)
+    const updated = Storage.saveQuestionState(state.exam.id, q.number, {
+      selected: choiceNum,
+      checked: false,
+      isCorrect: null,
+    });
+    Review.renderChoiceHotspots($('#choiceHotspotLayer'), q, updated, handleSelectChoice);
+    Review.renderOmrBar($('#omrBar'), q, updated);
+    renderSummaryBadge();
+    renderGridPopover();
   }
 
   function goToQuestionIndex(idx) {
@@ -678,19 +695,12 @@
       });
     }
 
-    // Study OMR bar
+    // Study OMR bar (fallback buttons + grade button)
     const omrBar = $('#omrBar');
     if (omrBar) {
       omrBar.querySelectorAll('.omr-choice-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const q = currentQuestion();
-          if (!q || !state.exam) return;
-          const st = Storage.getQuestionState(state.exam.id, q.number);
-          if (st.checked) return; // Click '다시 풀기' first
-          const choice = Number(btn.dataset.choice);
-          const updated = Storage.saveQuestionState(state.exam.id, q.number, { selected: choice });
-          Review.renderOmrBar(omrBar, q, updated);
-          renderGridPopover();
+          handleSelectChoice(Number(btn.dataset.choice));
         });
       });
 
@@ -706,6 +716,7 @@
               checked: false,
               isCorrect: null,
             });
+            Review.renderChoiceHotspots($('#choiceHotspotLayer'), q, reset, handleSelectChoice);
             Review.renderOmrBar(omrBar, q, reset);
           } else if (st.selected) {
             const isCorrect = st.selected === q.answer;
@@ -713,6 +724,7 @@
               checked: true,
               isCorrect,
             });
+            Review.renderChoiceHotspots($('#choiceHotspotLayer'), q, graded, handleSelectChoice);
             Review.renderOmrBar(omrBar, q, graded);
             if (isCorrect) showToast('정답입니다! 👏', 1600);
             else showToast(`오답입니다. 정답은 ${q.answerSymbol}입니다. 해설을 확인해 보세요.`, 2200);
