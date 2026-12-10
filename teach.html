@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>통합과학 기출풀이 · 선생님 강의용</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-mode="teach" data-mobile-tab="question">
+  <!-- 상단 헤더 -->
+  <header class="app-header">
+    <div class="header-left">
+      <span class="mode-badge">👨‍🏫 강의용</span>
+      <a id="modeSwitchLink" class="mode-switch-link" href="index.html" title="학생 복습용 화면으로 전환">학생용</a>
+      <select id="examSelect" class="exam-select" aria-label="모의고사 회차 선택"></select>
+    </div>
+
+    <div class="header-center">
+      <div class="q-nav-group">
+        <button id="prevQuestionBtn" class="nav-arrow-btn" type="button" title="이전 문항 (←)">◀</button>
+        <div class="popover-anchor">
+          <button id="navGridTrigger" class="nav-grid-btn" type="button" title="문항 번호 목록 열기">
+            <span id="navCurrentNum">1</span>
+            <span class="nav-total">/ <span id="navTotalNum">25</span></span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div id="gridPopover" class="popover-panel" hidden>
+            <div class="popover-head">
+              <span class="popover-title">문항 빠른 이동</span>
+              <span id="gridSummaryMeta" class="popover-meta"></span>
+            </div>
+            <div class="grid-filter-bar">
+              <button type="button" class="filter-chip is-active" data-grid-filter="all">전체</button>
+              <button type="button" class="filter-chip" data-grid-filter="starred">★ 별표 문항</button>
+            </div>
+            <div id="questionGrid" class="q-grid"></div>
+          </div>
+        </div>
+        <button id="nextQuestionBtn" class="nav-arrow-btn" type="button" title="다음 문항 (→)">▶</button>
+      </div>
+      <span id="studyProgressBadge" class="progress-pill" hidden></span>
+    </div>
+
+    <div class="header-right">
+      <span id="answerPeekPill" class="answer-peek-pill" hidden></span>
+      <button id="toggleAnswerBtn" class="btn" type="button" title="정답만 먼저 공개 (A)">정답 공개</button>
+      <button id="toggleExplanationBtn" class="btn" type="button" title="해설 열기/닫기 (E)">해설 보기</button>
+      <button id="fullscreenBtn" class="btn btn-icon" type="button" title="전체화면 전환">⛶</button>
+
+      <div class="popover-anchor">
+        <button id="settingsBtn" class="btn btn-icon" type="button" title="화면 비율 및 백업 설정">⚙</button>
+        <div id="settingsPopover" class="popover-panel popover-right" hidden>
+          <div class="settings-section">
+            <div class="settings-label">좌우 화면 비율</div>
+            <div class="settings-row">
+              <button type="button" class="btn btn-sm" data-split-preset="45">4.5 : 5.5</button>
+              <button type="button" class="btn btn-sm" data-split-preset="50">5 : 5</button>
+              <button type="button" class="btn btn-sm" data-split-preset="38">4 : 6</button>
+            </div>
+          </div>
+          <div class="settings-section">
+            <div class="settings-label">판서·수업 메모 백업</div>
+            <div class="settings-stack">
+              <button id="exportBackupBtn" type="button" class="btn btn-sm">백업 파일 저장 (.json)</button>
+              <button id="importBackupBtn" type="button" class="btn btn-sm">백업 파일 불러오기</button>
+              <input id="importFileInput" type="file" accept="application/json" hidden />
+              <button id="resetExamBtn" type="button" class="btn btn-sm btn-danger">현재 회차 판서 초기화</button>
+            </div>
+          </div>
+          <div class="settings-section">
+            <div class="settings-label">수업 단축키</div>
+            <ul class="shortcut-list">
+              <li><kbd>←</kbd><kbd>→</kbd> 문항 이동</li>
+              <li><kbd>E</kbd> 해설 토글</li>
+              <li><kbd>A</kbd> 정답 공개</li>
+              <li><kbd>Q</kbd> 문제 위 필기</li>
+              <li><kbd>P</kbd> 펜 / <kbd>H</kbd> 형광</li>
+              <li><kbd>X</kbd> 지우개</li>
+              <li><kbd>Ctrl+Z</kbd> 실행취소</li>
+              <li><kbd>Ctrl+Y</kbd> 다시실행</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 모바일/좁은 화면 탭 바 -->
+  <nav class="mobile-tabs" aria-label="화면 전환">
+    <button type="button" class="mobile-tab-btn is-active" data-mobile-tab="question">문제</button>
+    <button type="button" class="mobile-tab-btn" data-mobile-tab="work">판서</button>
+    <button type="button" class="mobile-tab-btn" data-mobile-tab="explanation">해설</button>
+  </nav>
+
+  <!-- 메인 작업 공간 -->
+  <main id="workspace" class="workspace">
+    <!-- 좌측: 문제 영역 -->
+    <section id="questionPane" class="pane question-pane" aria-label="문제 영역">
+      <div class="pane-subbar">
+        <div class="subbar-group">
+          <span id="questionNumTitle" class="q-num-title">1번</span>
+          <span id="questionPointsBadge" class="q-points-badge" hidden>1.5점</span>
+          <button id="starQuestionBtn" class="star-btn" type="button" title="중요/강조 문항 별표 표시">☆</button>
+        </div>
+
+        <div class="subbar-group">
+          <button id="toggleQuestionDrawBtn" class="btn btn-sm" type="button" title="문제 지문·그림 위에 직접 밑줄/형광펜 필기 (Q)">
+            <span aria-hidden="true">✏️</span>
+            <span class="btn-text">문제 위 필기</span>
+          </button>
+          <button id="clearQuestionDrawBtn" class="btn btn-sm" type="button" title="문제 위 필기 지우기">지우기</button>
+          <div class="zoom-group" aria-label="문제 확대/축소">
+            <button id="zoomOutBtn" class="zoom-btn" type="button" title="축소">−</button>
+            <button id="zoomResetBtn" class="zoom-btn" type="button" title="100% 맞춤"><span id="zoomLabel">100%</span></button>
+            <button id="zoomInBtn" class="zoom-btn" type="button" title="확대">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="questionViewport" class="question-viewport">
+        <div id="questionCard" class="question-card">
+          <img id="questionImg" class="question-img" alt="모의고사 문항" />
+          <canvas id="questionCanvas" class="question-canvas"></canvas>
+          <div id="questionImgError" class="img-error-box" hidden>
+            <p>문제 이미지를 불러오지 못했습니다.</p>
+            <button id="retryImgBtn" type="button" class="btn btn-sm">다시 시도</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 중앙 분할 리사이저 -->
+    <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" title="드래그하여 좌우 너비 조절"></div>
+
+    <!-- 우측: 넓은 판서 공간 + 온디맨드 해설 -->
+    <section id="workPane" class="pane work-pane" aria-label="판서 공간 및 해설">
+      <div class="board-toolbar">
+        <div class="tool-cluster">
+          <button type="button" class="btn btn-sm is-active" data-tool="pen" title="펜 (P)">펜</button>
+          <button type="button" class="btn btn-sm" data-tool="highlighter" title="형광펜 (H)">형광펜</button>
+          <button type="button" class="btn btn-sm" data-tool="eraser" title="지우개 (X)">지우개</button>
+
+          <span class="tool-sep"></span>
+
+          <div id="penColors" class="swatch-group" aria-label="펜 색상">
+            <button type="button" class="color-swatch is-active" data-pen-color="#1e293b" style="background:#1e293b" title="검정"></button>
+            <button type="button" class="color-swatch" data-pen-color="#2563eb" style="background:#2563eb" title="파랑"></button>
+            <button type="button" class="color-swatch" data-pen-color="#dc2626" style="background:#dc2626" title="빨강"></button>
+            <button type="button" class="color-swatch" data-pen-color="#16a34a" style="background:#16a34a" title="초록"></button>
+          </div>
+          <div id="highlightColors" class="swatch-group" aria-label="형광펜 색상" hidden>
+            <button type="button" class="color-swatch is-active" data-hi-color="#facc15" style="background:#facc15" title="노랑"></button>
+            <button type="button" class="color-swatch" data-hi-color="#34d399" style="background:#34d399" title="민트"></button>
+            <button type="button" class="color-swatch" data-hi-color="#f472b6" style="background:#f472b6" title="분홍"></button>
+          </div>
+
+          <span class="tool-sep"></span>
+
+          <button type="button" class="size-btn" data-size="1.8" title="얇게"><span class="size-dot" style="width:4px;height:4px"></span></button>
+          <button type="button" class="size-btn is-active" data-size="2.8" title="보통"><span class="size-dot" style="width:7px;height:7px"></span></button>
+          <button type="button" class="size-btn" data-size="5" title="굵게"><span class="size-dot" style="width:11px;height:11px"></span></button>
+        </div>
+
+        <div class="tool-cluster">
+          <div class="bg-seg" aria-label="판서 배경">
+            <button type="button" class="bg-seg-btn" data-bg-btn="blank">백지</button>
+            <button type="button" class="bg-seg-btn is-active" data-bg-btn="grid">모눈</button>
+            <button type="button" class="bg-seg-btn" data-bg-btn="lined">줄</button>
+          </div>
+
+          <button id="undoBtn" type="button" class="btn btn-sm" title="실행취소 (Ctrl+Z)">↶</button>
+          <button id="redoBtn" type="button" class="btn btn-sm" title="다시실행 (Ctrl+Y)">↷</button>
+          <button id="clearBoardBtn" type="button" class="btn btn-sm" title="판서 전체 지우기">초기화</button>
+          <button id="savePngBtn" type="button" class="btn btn-sm" title="판서 이미지 저장">저장</button>
+        </div>
+      </div>
+
+      <div id="boardWrap" class="board-wrap" data-bg="grid">
+        <canvas id="boardCanvas" class="board-canvas"></canvas>
+        <div class="board-hint">판서 공간 · 문항별 자동 저장 (단축키: A 정답 / E 해설 / Q 문제 위 필기)</div>
+      </div>
+
+      <!-- 온디맨드 해설 서랍 -->
+      <aside id="explanationDrawer" class="explanation-drawer" aria-hidden="true" aria-label="문항 해설">
+        <div class="exp-header">
+          <div class="exp-title-group">
+            <span id="expAnswerBadge" class="exp-answer-badge">정답</span>
+            <span id="expIntentText" class="exp-intent">출제의도</span>
+          </div>
+          <div class="subbar-group">
+            <button id="expandExplanationBtn" type="button" class="btn btn-sm">크게</button>
+            <button id="closeExplanationBtn" type="button" class="btn btn-sm">닫기</button>
+          </div>
+        </div>
+        <div class="exp-body">
+          <div id="expImageWrap" class="exp-image-wrap">
+            <img id="expImage" class="exp-image" alt="문항 해설 이미지" />
+          </div>
+          <div id="expTextFallback" class="exp-text-fallback" hidden></div>
+          <div class="note-box">
+            <label for="questionNote" class="note-label">수업 메모 / 강조 포인트 (자동 저장)</label>
+            <textarea id="questionNote" class="note-textarea" placeholder="수업 중 강조할 개념, 오개념 주의 사항 등을 적어두세요."></textarea>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/loader.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/review.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

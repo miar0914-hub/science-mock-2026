@@ -1,0 +1,10 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
